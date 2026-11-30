@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>인생 시뮬레이터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 다정하고 가벼운 보드게임 같은 말투
+   IDEA: 인생은 하루 — 태어나면 새벽, 나이 들수록 해가 지고 밤이 된다
+   PICTURE: 하늘 무대. 해가 나이에 따라 호를 그리며 지고, 나와 가족이 언덕 위에 선다
+   COLOUR and TYPE: 하늘색이 주인공, 코랄 포인트. Jua 제목 + Gowun Dodum 본문
+   LAYOUT: 위에 무대, 아래 상태·행동, 넓은 화면에선 오른쪽에 인생 기록 */
+:root{color-scheme:light dark;--bg:light-dark(#eef3f8,#0f141d);--card:light-dark(#fff,#18202c);--ink:light-dark(#1c2333,#e9eef6);--mute:light-dark(#5d6880,#9aa6bb);--line:light-dark(#dde4ee,#283244);--acc:#ff6b4a;--acc2:light-dark(#e0502f,#ff8a6e);--good:light-dark(#1f8a4c,#5fd38f);--bad:light-dark(#c2361c,#ff8a73);--track:light-dark(#e8edf4,#222c3b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.name,.age,.big{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1180px;margin:0 auto;padding:18px max(4vw,14px) 10px}
+.top h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.05}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ghost{min-height:44px;padding:0 16px;border:1.5px solid var(--line);border-radius:999px;background:var(--card)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,14px) 40px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.wrap{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}.log{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+.left{display:grid;gap:16px}
+.scene{position:relative;height:clamp(220px,38vw,330px);border-radius:22px;overflow:hidden;box-shadow:0 10px 30px -18px #0007}
+.scene svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.who{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.name{font-size:30px;line-height:1.05;overflow-wrap:anywhere}
+.age{font-size:52px;line-height:1;color:var(--acc2);white-space:nowrap}.age small{font-size:20px;margin-left:2px}
+.muted{color:var(--mute);font-size:14px;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.chip{font-size:14px;padding:4px 10px;border-radius:999px;background:var(--track);white-space:nowrap}
+.money{font-family:Jua,sans-serif;font-size:22px;margin:10px 0 2px}.money.neg{color:var(--bad)}
+.stats{display:grid;gap:9px;margin-top:10px}
+.st{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.2em;align-items:center;gap:10px;font-size:15px}
+.st b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:12px;border-radius:99px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:inherit;transition:width .5s}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+h2{margin:0 0 12px;font-size:22px}
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin-bottom:14px}
+.acts button{min-height:52px;padding:8px 10px;border-radius:14px;background:var(--track);text-align:left;line-height:1.25}
+.acts button small{display:block;color:var(--mute);font-size:13px}
+.acts button:hover:not(:disabled){background:light-dark(#dfe7f1,#2a3547)}
+button:disabled{opacity:.42;cursor:not-allowed}
+.big{width:100%;min-height:58px;border-radius:16px;background:var(--acc);color:#fff;font-size:22px;box-shadow:0 6px 0 #c8452b;transition:transform .08s,box-shadow .08s}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #c8452b}
+.log ol{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.log li:first-child{border-top:0}
+.la{font-family:Jua,sans-serif;color:var(--acc2);white-space:nowrap}
+.log p{margin:0 0 4px}.log p small{display:block;color:var(--mute);font-size:13px}
+.log p.good{color:var(--good)}.log p.bad{color:var(--bad)}
+.empty{color:var(--mute)}
+.ov{position:fixed;inset:0;background:#0a0f1a99;display:grid;place-items:center;padding:16px;z-index:9}
+.ov[hidden]{display:none}
+.modal{width:min(460px,100%);max-height:90vh;overflow:auto;background:var(--card);border-radius:22px;padding:22px;box-shadow:0 30px 60px -20px #000a;animation:pop .22s ease-out}
+.modal h3{margin:4px 0 8px;font-size:26px;line-height:1.15;text-wrap:balance}
+#mk{color:var(--acc2);font-family:Jua,sans-serif;font-size:16px}
+#mx{white-space:pre-line;margin:0 0 14px}
+.modal input{width:100%;font:inherit;font-size:18px;min-height:50px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);margin-bottom:12px}
+.choices{display:grid;gap:8px}
+.choices button{min-height:52px;padding:10px 14px;border-radius:14px;background:var(--track);text-align:left}
+.choices button:first-child{background:var(--acc);color:#fff}
+.choices button small{display:block;font-size:13px;opacity:.8}
+@keyframes pop{from{transform:translateY(10px) scale(.97);opacity:0}}
+@media(prefers-reduced-motion:reduce){.modal{animation:none}.bar i{transition:none}.scene svg *{transition:none!important}}
+@media(max-width:600px){.age{font-size:44px}.name{font-size:26px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>인생 시뮬레이터</h1>
+  <button id="restart" class="ghost">새 인생</button>
+</header>
+<main class="wrap">
+  <section class="left">
+    <div class="scene" aria-hidden="true"><svg id="sky" viewBox="0 0 400 240" preserveAspectRatio="xMidYMax slice"></svg></div>
+    <div class="card">
+      <div class="who">
+        <div><div id="name" class="name"></div><p id="stage" class="muted"></p></div>
+        <div class="age"><span id="age">0</span><small>살</small></div>
+      </div>
+      <div id="chips" class="chips"></div>
+      <div id="money" class="money"></div>
+      <div id="stats" class="stats"></div>
+    </div>
+    <div class="card">
+      <div class="row"><h2>올해 할 일</h2><p id="left" class="muted"></p></div>
+      <div id="acts" class="acts"></div>
+      <button id="next" class="big">1년 보내기</button>
+    </div>
+  </section>
+  <section class="card log"><h2>인생 기록</h2><ol id="log"></ol></section>
+</main>
+<div id="ov" class="ov" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+    <p id="mk"></p><h3 id="mt"></h3><p id="mx"></p><div id="mi"></div><div id="mc" class="choices"></div>
+  </div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const R=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const chance=p=>Math.random()<p;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=v=>Math.max(0,Math.min(100,Math.round(v)));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=m=>{const a=Math.abs(Math.round(m)),s=m<0?'-':'';if(a>=10000){const e=Math.floor(a/10000),r=a%10000;return s+e+'억'+(r?' '+r.toLocaleString()+'만':'')+'원'}return s+a.toLocaleString()+'만원'};
+const NM={health:'건강',happy:'행복',smart:'지능',looks:'외모'};
+const COL={health:'#3fbf7f',happy:'#ffb020',smart:'#4a8bff',looks:'#ff6fae'};
+const NAMES=['지우','서아','도하','유나','하루','수아','예서','이로','민지','시우','다오','라희'];
+const BORN=['한별','도윤','서윤','하준','지아','은우','소이','태오','나래','건우'];
+const KEY='life-sim-v1';
+let S=null;
+
+function newLife(name){return{name,age:0,alive:true,st:{health:R(60,95),happy:R(60,90),smart:R(25,80),looks:R(25,80)},money:0,job:null,edu:'아기',grad:null,retake:null,partner:null,married:false,kids:0,pet:false,left:2,log:[],cause:''}}
+function say(t,d='',k=''){S.log.push({a:S.age,t,d,k});if(S.log.length>400)S.log.splice(0,S.log.length-400)}
+function fx(o){const out=[];for(const k in o){if(k==='money'){if(!o.money)continue;S.money+=Math.round(o.money);out.push('돈 '+(o.money>0?'+':'')+fmt(o.money))}else{const b=S.st[k];S.st[k]=clamp(b+o[k]);const d=S.st[k]-b;if(d)out.push(NM[k]+' '+(d>0?'+':'')+d)}}return out.join(' · ')}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.st)S=v}catch(e){}}
+const stage=a=>a<2?'아기':a<7?'유아':a<13?'어린이':a<19?'청소년':a<30?'청년':a<60?'어른':'노년';
+
+/* ---------- 행동 ---------- */
+const JOBS=[
+ {n:'편의점 아르바이트',pay:1400,req:'누구나',need:()=>true,p:.95},
+ {n:'배달 라이더',pay:2800,req:'건강 50 이상',need:s=>s.st.health>=50,p:.85},
+ {n:'회사원',pay:3800,req:'대학 졸업',need:s=>/졸업|대졸/.test(s.edu),p:.6},
+ {n:'소프트웨어 개발자',pay:5400,req:'대학 졸업 · 지능 65 이상',need:s=>/졸업|대졸/.test(s.edu)&&s.st.smart>=65,p:.5},
+ {n:'배우',pay:6500,req:'외모 75 이상',need:s=>s.st.looks>=75,p:.25},
+ {n:'의사',pay:13000,req:'의대 졸업',need:s=>s.edu==='의대 졸업',p:.9},
+ {n:'유튜버',pay:0,req:'수입은 운에 달림',need:()=>true,p:.7},
+ {n:'카페 창업',pay:3500,req:'창업 자금 5,000만원',need:s=>s.money>=5000,p:.9,cost:5000}
+];
+function openJobs(){
+  modal({kick:'구직',title:'어디에 지원할까요?',text:'조건이 맞지 않는 곳은 지원할 수 없어요. 지원하면 행동 1번을 써요.',choices:[
+    ...JOBS.map(j=>({label:j.n,sub:(j.pay?'연봉 '+fmt(j.pay):'연봉 들쭉날쭉')+' · '+j.req,dis:!j.need(S),go(){
+      S.left--;
+      if(chance(Math.min(.97,j.p+(S.st.smart-50)/400+(S.st.looks-50)/800))){
+        if(j.cost)S.money-=j.cost;
+        S.job={n:j.n,pay:j.pay||R(200,9000),yt:!j.pay};
+        say(j.n+'(으)로 일하게 됐어요!',fx({happy:6}),'good');
+      }else say(j.n+' 지원에서 떨어졌어요.',fx({happy:-4}),'bad');
+    }})),
+    {label:'다음에 할게요',go(){}}
+  ]});
+}
+const ACTS=[
+ {n:'공부하기',ok:s=>s.age>=6&&s.age<45,go(){say('책상 앞에서 열심히 공부했어요.',fx({smart:R(3,6),happy:-R(1,3)}))}},
+ {n:'운동하기',ok:s=>s.age>=5,go(){say('땀 흘리며 운동했어요.',fx({health:R(2,5),looks:R(0,2),happy:-1}))}},
+ {n:'놀기',ok:s=>s.age>=2,go(){say(pick(['친구들과 실컷 놀았어요.','하루 종일 게임을 했어요.','동네를 신나게 뛰어다녔어요.','좋아하는 노래를 잔뜩 들었어요.']),fx({happy:R(4,8),smart:-R(0,2)}))}},
+ {n:'병원 가기',sub:s=>s.age>=20?'30만원':'부모님이 내줘요',ok:s=>s.age<20||s.money>=30,go(){say('병원에서 진료를 받았어요.',fx({health:R(4,9),money:S.age>=20?-30:0}))}},
+ {n:'여행 가기',sub:()=>'300만원',ok:s=>s.age>=20&&s.money>=300,go(){say(pick(['제주도로','오사카로','파리로','강릉 바다로'])+' 여행을 다녀왔어요.',fx({happy:R(8,14),money:-300}),'good')}},
+ {n:'일자리 찾기',ok:s=>s.age>=17&&s.age<65&&!s.job,free:true,go:openJobs},
+ {n:'야근하기',ok:s=>s.job&&!s.job.ret,go(){say('밤늦게까지 일했어요.',fx({money:Math.round(S.job.pay*.08)||50,health:-3,happy:-3}))}},
+ {n:'퇴사하기',ok:s=>s.job&&!s.job.ret,go(){say(S.job.n+' 일을 그만뒀어요.',fx({happy:5}));S.job=null}},
+ {n:'연애 상대 찾기',ok:s=>s.age>=16&&!s.partner,go(){if(chance(.15+(S.st.looks+S.st.happy)/300)){S.partner=pick(NAMES);say(S.partner+'와 사귀기 시작했어요!',fx({happy:10}),'good')}else say('소개팅이 잘 안 됐어요.',fx({happy:-3}),'bad')}},
+ {n:'청혼하기',ok:s=>s.partner&&!s.married&&s.age>=22,go(){if(chance(.6+S.st.happy/400)){S.married=true;say(S.partner+'와 결혼했어요!',fx({happy:15,money:-1500}),'good')}else{say(S.partner+'가 청혼을 거절하고 떠났어요.',fx({happy:-15}),'bad');S.partner=null}}},
+ {n:'아이 갖기',ok:s=>s.married&&s.age<=45&&s.kids<5,go(){if(chance(.6)){S.kids++;say(['첫째','둘째','셋째','넷째','다섯째'][S.kids-1]+'가 태어났어요!',fx({happy:12}),'good')}else say('올해는 아이가 생기지 않았어요.',fx({happy:-2}))}},
+ {n:'주식 투자',sub:()=>'1,000만원',ok:s=>s.age>=20&&s.money>=1000,go(){const r=R(-1000,1800);say(r>=0?'투자가 잘 풀렸어요.':'투자에서 손해를 봤어요.',fx({money:r,happy:r>=0?4:-4}),r>=0?'good':'bad')}}
+];
+
+/* ---------- 사건 ---------- */
+const EV=[
+ {a:[1,5],t:'부모님이 동물원에 데려갔어요.',c:[['사자를 구경한다',()=>['사자가 하품하는 걸 봤어요.',{happy:6}]],['기린에게 먹이를 준다',()=>['기린 혀가 정말 길었어요!',{happy:8}]]]},
+ {a:[1,14],t:'감기에 걸려 열이 났어요.',c:[['약 먹고 푹 쉰다',()=>['금방 나았어요.',{health:-2}]],['참고 놀러 나간다',()=>['며칠을 앓아누웠어요.',{health:-7,happy:2},'bad']]]},
+ {a:[7,12],t:'친구가 숙제를 베끼게 해달래요.',c:[['보여준다',()=>['친구와 더 친해졌어요.',{happy:3,smart:-1}]],['거절한다',()=>['친구가 조금 서운해했어요.',{happy:-2,smart:1}]]]},
+ {a:[6,60],if:s=>!s.pet,t:'길에서 떠돌이 강아지를 만났어요.',c:[['데려와 키운다',()=>{S.pet=true;return['강아지에게 이름을 붙여줬어요.',{happy:10,money:S.age>=20?-100:0},'good']}],['그냥 지나친다',()=>['자꾸 뒤를 돌아보게 됐어요.',{happy:-1}]]]},
+ {a:[13,18],t:'반에서 시비가 붙었어요.',c:[['맞선다',()=>chance(.5)?['이겼지만 코피가 났어요.',{health:-4,happy:3}]:['크게 졌어요.',{health:-8,happy:-5},'bad']],['선생님께 알린다',()=>['조용히 해결됐어요.',{happy:-1}]]]},
+ {a:[13,18],t:'시험 기간인데 친구들이 PC방에 가쟤요.',c:[['같이 간다',()=>['재밌었지만 시험은 망쳤어요.',{happy:5,smart:-3}]],['도서관에 간다',()=>['시험을 잘 봤어요.',{smart:4,happy:-2},'good']]]},
+ {a:[15,35],if:s=>!s.partner,t:'누군가 수줍게 고백했어요!',c:[['받아준다',()=>{S.partner=pick(NAMES);return[S.partner+'와 사귀게 됐어요.',{happy:10},'good']}],['정중히 거절한다',()=>['마음이 조금 무거웠어요.',{happy:-1}]]]},
+ {a:[10,70],t:'재미있는 책을 발견했어요.',c:[['밤새 읽는다',()=>['다 읽고 나니 해가 떴어요.',{smart:4,health:-1}]],['나중에 읽는다',()=>['책장에 꽂아뒀어요.',{}]]]},
+ {a:[20,40],if:s=>s.money>=500,t:'친구가 코인 투자를 권해요. 500만원이면 된대요.',c:[['투자한다',()=>chance(.35)?['대박! 세 배가 됐어요.',{money:1000,happy:8},'good']:['휴지 조각이 됐어요.',{money:-500,happy:-6},'bad']],['거절한다',()=>['돈은 지켰어요.',{}]]]},
+ {a:[20,85],t:'편의점에서 복권을 한 장 샀어요.',c:[['긁어본다',()=>chance(.01)?['1등 당첨!! 믿기지 않아요.',{money:50000,happy:30},'good']:['꽝이에요.',{happy:-1}]],['안 긁고 지갑에 넣는다',()=>['언젠가 긁어볼래요.',{}]]]},
+ {a:[25,62],if:s=>s.job&&!s.job.ret&&!s.job.yt,t:'회사에서 승진 기회가 왔어요.',c:[['도전한다',()=>{if(chance(.4+S.st.smart/250)){S.job.pay=Math.round(S.job.pay*1.25);return['승진! 연봉이 올랐어요.',{health:-4,happy:6},'good']}return['아쉽게 밀렸어요.',{health:-4,happy:-5},'bad']}],['지금이 좋다',()=>['마음 편히 지냈어요.',{happy:2}]]]},
+ {a:[20,64],if:s=>s.job&&s.job.yt,t:'영상 하나가 갑자기 떡상했어요!',c:[['더 열심히 찍는다',()=>{S.job.pay+=R(300,3000);return['구독자가 늘고 수입도 올랐어요.',{happy:6,health:-3},'good']}],['쉬엄쉬엄 한다',()=>['조회수가 금방 식었어요.',{happy:2}]]]},
+ {a:[35,95],t:'건강검진에서 이상 소견이 나왔어요.',c:[['치료받는다 (200만원)',()=>['다행히 일찍 잡았어요.',{money:-200,health:8},'good']],['괜찮겠지, 넘긴다',()=>['몸이 점점 무거워졌어요.',{health:-12},'bad']]]},
+ {a:[20,55],t:'동창회 초대장이 왔어요.',c:[['간다',()=>['옛 친구들과 밤새 웃었어요.',{happy:5,money:-20}]],['안 간다',()=>['조용한 주말을 보냈어요.',{happy:-1}]]]},
+ {a:[18,90],if:s=>s.partner,t:'연인과 크게 다퉜어요.',c:[['먼저 사과한다',()=>['금방 화해했어요.',{happy:2}]],['고집을 부린다',()=>{if(chance(.4)){const w=S.partner;S.partner=null;const m=S.married;S.married=false;return[w+'와 '+(m?'이혼했어요.':'헤어졌어요.'),{happy:-15,money:m?-Math.max(0,Math.round(S.money/2)):0},'bad']}return['한동안 서먹했어요.',{happy:-4}]}]]},
+ {a:[25,65],if:s=>s.money>=3000,t:'더 넓은 집으로 이사할 기회가 생겼어요.',c:[['이사한다 (3,000만원)',()=>['새 집이 마음에 쏙 들어요.',{money:-3000,happy:10},'good']],['지금 집이 좋다',()=>['익숙한 동네가 편해요.',{}]]]},
+ {a:[40,70],t:'부모님이 편찮으세요.',c:[['곁에서 간병한다',()=>['부모님이 고마워하셨어요.',{happy:-3,health:-3,money:-200}]],['병원비만 보낸다',()=>['마음 한구석이 무거웠어요.',{money:-500,happy:-4}]]]},
+ {a:[60,100],if:s=>s.kids>0,t:'손주가 놀러 왔어요.',c:[['용돈을 준다',()=>['손주가 활짝 웃었어요.',{money:-50,happy:8},'good']],['옛날이야기를 해준다',()=>['손주가 무릎에서 잠들었어요.',{happy:6}]]]},
+ {a:[58,100],t:'등산 동호회에서 연락이 왔어요.',c:[['가입한다',()=>['다리가 튼튼해졌어요.',{health:5,happy:4},'good']],['집에 있는다',()=>['TV를 오래 봤어요.',{health:-2}]]]}
+];
+function eventModal(kick,title,text,list){
+  modal({kick,title,text,choices:list.map(([label,fn])=>({label,go(){const [r,o,k]=fn();say(title+' '+r,fx(o||{}),k||'')}}))});
+}
+function suneung(){
+  S.retake=null;
+  const sc=clamp(S.st.smart+R(-12,12)),g=sc>=88?'최상위':sc>=60?'괜찮은':'아쉬운';
+  const ch=[];
+  if(sc>=88)ch.push(['의대에 간다',()=>{S.edu='의대생';S.grad=S.age+6;return['의대 합격! 6년 공부가 시작돼요.',{happy:10},'good']}]);
+  if(sc>=55)ch.push(['대학에 간다',()=>{S.edu='대학생';S.grad=S.age+4;return['대학에 입학했어요.',{happy:6},'good']}]);
+  if(sc<88)ch.push(['재수한다',()=>{S.edu='재수생';S.retake=S.age+1;return['1년 더 공부하기로 했어요.',{happy:-6,smart:R(3,7)}]}]);
+  ch.push(['바로 사회로 나간다',()=>{S.edu='고졸';return['공부는 여기까지! 사회로 나왔어요.',{happy:2}]}]);
+  eventModal('수능','수능 결과 '+g+' 성적이에요.','점수 '+sc+'점. 앞으로 어떻게 할까요?',ch);
+}
+
+/* ---------- 모달 ---------- */
+const Q=[];
+function modal(m){Q.push(m);if(Q.length===1)showM()}
+function showM(){
+  const m=Q[0];if(!m){$('#ov').hidden=true;return}
+  $('#mk').textContent=m.kick||'';$('#mt').textContent=m.title;$('#mx').textContent=m.text||'';
+  $('#mi').innerHTML=m.input?'<input id="nm" maxlength="12" placeholder="이름 (비우면 랜덤)" autocomplete="off">':'';
+  $('#mc').innerHTML=m.choices.map((c,i)=>`<button data-i="${i}"${c.dis?' disabled':''}><b>${esc(c.label)}</b>${c.sub?`<small>${esc(c.sub)}</small>`:''}</button>`).join('');
+  $('#ov').hidden=false;
+  ($('#nm')||$('#mc button:not([disabled])'))?.focus();
+}
+$('#mc').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!Q[0])return;
+  const c=Q[0].choices[b.dataset.i];Q.shift();
+  if(c.go)c.go();
+  if(S&&S.alive)checkDead();
+  save();render();showM();
+});
+$('#mi').addEventListener('keydown',e=>{if(e.key==='Enter')$('#mc button')?.click()});
+
+function startScreen(){
+  modal({kick:'새 인생',title:'어떤 이름으로 태어날까요?',text:'한 해씩 나이를 먹으며 선택하고, 뜻밖의 일을 겪게 돼요. 해가 지면 인생도 저물어요.',input:true,choices:[{label:'태어나기',go(){
+    const n=($('#nm')?.value||'').trim()||pick(BORN);
+    S=newLife(n);say(n+', 응애! 세상에 태어났어요.','','good');
+  }}]});
+}
+
+/* ---------- 진행 ---------- */
+function act(i){
+  const a=ACTS[i];if(!S.alive||Q.length||!a.ok(S))return;
+  if(!a.free){if(S.left<=0)return;S.left--}
+  a.go();checkDead();save();render();
+}
+function checkDead(){if(S.alive&&S.st.health<=0){S.cause='건강 악화';end();return true}return false}
+const MS={1:['첫 걸음마를 뗐어요.','미취학'],7:['초등학교에 입학했어요.','초등학생'],13:['중학교에 입학했어요.','중학생'],16:['고등학교에 입학했어요.','고등학생']};
+function ageUp(){
+  if(!S||Q.length)return;
+  if(!S.alive){startScreen();return}
+  S.age++;S.left=2;const a=S.age;
+  if(MS[a]){S.edu=MS[a][1];say(MS[a][0],'','good')}
+  if(a===S.grad){const med=S.edu==='의대생';S.edu=med?'의대 졸업':'대졸';S.grad=null;say((med?'의대':'대학')+'를 졸업했어요!',fx({happy:6}),'good')}
+  if(a>=65&&S.job&&!S.job.ret){say('은퇴했어요. 그동안 수고 많았어요!','','good');S.job={n:'은퇴',pay:1200,ret:true}}
+  if(S.job)S.money+=S.job.pay;
+  if(a>=20){S.money-=(/생$/.test(S.edu)?300:900)+S.kids*500+(S.pet?60:0)}
+  const d={};
+  if(S.money<0)d.happy=-4;
+  if(a>45)d.health=-(R(1,3)+Math.floor((a-45)/12));
+  if(a>35)d.looks=-R(0,2);
+  if(S.partner)d.happy=(d.happy||0)+1;
+  const dt=fx(d);if(dt)say('한 해가 지나갔어요.',dt);
+  // 죽음
+  let p=.0006;const h=S.st.health;
+  if(a>60)p+=((a-60)/40)**2*.5;
+  if(h<25)p+=(25-h)/100;
+  if(h<=0||chance(p)){S.cause=h<20?'지병':a>=75?'노환':'뜻밖의 사고';end();save();render();return}
+  if(a===19||a===S.retake)suneung();
+  if(a>=1&&chance(.7)){const pool=EV.filter(e=>a>=e.a[0]&&a<=e.a[1]&&(!e.if||e.if(S)));if(pool.length){const e=pick(pool);eventModal(a+'살의 사건',e.t,'',e.c)}}
+  save();render();
+}
+function epitaph(){
+  if(S.money>=100000)return '부자로 떠난 사람';
+  if(S.kids>=3)return '대가족의 뿌리가 된 사람';
+  const top=Object.entries(S.st).sort((x,y)=>y[1]-x[1])[0][0];
+  return {health:'평생 튼튼했던 사람',happy:'많이 웃다 간 사람',smart:'누구보다 많이 알았던 사람',looks:'모두가 돌아봤던 사람'}[top];
+}
+function end(){
+  S.alive=false;S.left=0;Q.length=0;
+  say(S.age+'살, '+S.cause+'(으)로 세상을 떠났어요.','','bad');
+  modal({kick:'인생 끝',title:S.name+', 향년 '+S.age+'세',text:`"${epitaph()}"\n\n학력 ${S.edu} · 직업 ${S.job?S.job.n:'없음'}\n재산 ${fmt(S.money)}\n${S.married?'기혼':'미혼'} · 자녀 ${S.kids}명${S.pet?' · 반려견과 함께':''}`,choices:[{label:'새 인생 시작',go:startScreen},{label:'기록 돌아보기',go(){}}]});
+}
+
+/* ---------- 그리기 ---------- */
+const KF=[[0,'#f7b2a1','#fde6cf','#86c46e','#fff1b8'],[18,'#6db4ee','#d3ecff','#62b04f','#fff6cc'],[45,'#3a96e6','#c4e5ff','#57a646','#fffbe0'],[65,'#ee8447','#ffd09b','#6f8f3c','#ffdb8a'],[82,'#5a3e8a','#e48877','#3e5a3a','#ffc9a8'],[100,'#0e1736','#2c3a6c','#1c2a25','#e9edff']];
+function mix(a,b,t){const p=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const A=p(a),B=p(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+function pal(age){const a=Math.min(age,100);let i=0;while(i<KF.length-2&&a>KF[i+1][0])i++;const A=KF[i],B=KF[i+1],t=Math.max(0,Math.min(1,(a-A[0])/(B[0]-A[0])));return [1,2,3,4].map(k=>mix(A[k],B[k],t))}
+function person(x,y,sc,shirt,hair,old){
+  return `<g transform="translate(${x} ${y}) scale(${sc})"><ellipse cy="0" rx="15" ry="3.5" fill="#000" opacity=".18"/>
+  <rect x="-7" y="-22" width="5.5" height="22" rx="2.7" fill="#3a3f55"/><rect x="1.5" y="-22" width="5.5" height="22" rx="2.7" fill="#3a3f55"/>
+  <g transform="rotate(${old?9:0} 0 -22)"><rect x="-11" y="-50" width="22" height="31" rx="9" fill="${shirt}"/><rect x="-11" y="-50" width="7" height="31" rx="3.5" fill="#fff" opacity=".18"/>
+  <circle cy="-61" r="11" fill="#f4c9a3"/><path d="M-11.5 -61a11.5 11.5 0 0 1 23 0q-5-5-11.5-4q-6.5-1-11.5 4z" fill="${hair}"/>
+  <circle cx="-3.5" cy="-60" r="1.3" fill="#2b2118"/><circle cx="3.5" cy="-60" r="1.3" fill="#2b2118"/></g>
+  ${old?'<path d="M15 -30L19 0" stroke="#7a5230" stroke-width="2.6" stroke-linecap="round"/>':''}</g>`;
+}
+function scene(){
+  const a=S?S.age:0,[top,bot,gr,sun]=pal(a),t=Math.min(a,100)/100;
+  const sx=30+340*t,sy=205-Math.sin(Math.PI*t)*150,night=Math.max(0,Math.min(1,(a-76)/14));
+  let g=`<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient>
+  <radialGradient id="gl"><stop offset="0" stop-color="${sun}" stop-opacity=".55"/><stop offset="1" stop-color="${sun}" stop-opacity="0"/></radialGradient></defs>
+  <rect width="400" height="240" fill="url(#sk)"/>`;
+  if(night)for(let i=0;i<22;i++)g+=`<circle cx="${(i*73+11)%400}" cy="${(i*37)%130+8}" r="${i%3?.8:1.4}" fill="#fff" opacity="${night}"/>`;
+  g+=`<circle cx="${sx}" cy="${sy}" r="46" fill="url(#gl)"/><circle cx="${sx}" cy="${sy}" r="17" fill="${sun}"/>`;
+  if(night>.5)g+=`<circle cx="${sx+7}" cy="${sy-4}" r="14" fill="${top}"/>`;
+  const cl=`fill="#fff" opacity="${.75*(1-night)}"`;
+  g+=`<g ${cl}><ellipse cx="80" cy="55" rx="30" ry="10"/><ellipse cx="98" cy="48" rx="18" ry="11"/><ellipse cx="300" cy="80" rx="34" ry="10"/><ellipse cx="318" cy="72" rx="18" ry="10"/></g>`;
+  g+=`<path d="M0 196Q90 158 190 184T400 172V240H0Z" fill="${mix(gr,bot,.4)}"/><path d="M0 214Q120 192 215 208T400 202V240H0Z" fill="${gr}"/>`;
+  if(!S){$('#sky').innerHTML=g;return}
+  if(!S.alive){g+=`<g transform="translate(200 222)"><ellipse rx="24" ry="4" fill="#000" opacity=".2"/><path d="M-16 0V-30a16 16 0 0 1 32 0V0Z" fill="#9aa3b2"/><path d="M-16 0V-30a16 16 0 0 1 6-12.5V0Z" fill="#fff" opacity=".2"/><path d="M-5 -26h10M0 -32v14" stroke="#5d6578" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="-3" r="4" fill="#ff8fb1"/><circle cx="27" cy="-1" r="3.5" fill="#ffd35c"/></g>`;$('#sky').innerHTML=g;return}
+  const sc=a<2?.42:a<7?.56:a<13?.7:a<18?.86:1,hair=a>=62?'#dadde2':a>=48?'#7c7c80':'#2b2118';
+  for(let k=0;k<Math.min(S.kids,3);k++)g+=person(160-k*24,222,.52,['#ffc23a','#7bd389','#b58cff'][k],'#2b2118',false);
+  if(S.partner)g+=person(238,222,1,'#4a7bff',a>=62?'#e3e3e3':'#4a3426',a>=72);
+  if(S.pet)g+=`<g transform="translate(${S.partner?272:240} 222)"><ellipse rx="12" ry="3" fill="#000" opacity=".15"/><rect x="-11" y="-14" width="20" height="10" rx="5" fill="#c08a52"/><rect x="-9" y="-6" width="3" height="6" fill="#a06f3e"/><rect x="4" y="-6" width="3" height="6" fill="#a06f3e"/><circle cx="11" cy="-16" r="6" fill="#c08a52"/><path d="M8 -21l-3 7l4-2z" fill="#8a5a2e"/><circle cx="13" cy="-17" r="1" fill="#222"/></g>`;
+  g+=person(200,222,sc,'#ff6b4a',hair,a>=72);
+  $('#sky').innerHTML=g;
+}
+function render(){
+  scene();
+  if(!S){$('#name').textContent='';$('#acts').innerHTML='';$('#log').innerHTML='';return}
+  $('#name').textContent=S.name;$('#age').textContent=S.age;
+  $('#stage').textContent=S.alive?stage(S.age):'영원히 잠든 사람';
+  const chips=[S.edu,S.job?S.job.n+(S.job.ret?'':' · 연 '+fmt(S.job.pay)):(S.age>=20?'무직':null),S.married?S.partner+'와 결혼':S.partner?S.partner+'와 연애 중':(S.age>=20?'싱글':null),S.kids?'자녀 '+S.kids+'명':null,S.pet?'반려견':null].filter(Boolean);
+  $('#chips').innerHTML=chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('');
+  const m=$('#money');m.textContent='재산 '+fmt(S.money);m.classList.toggle('neg',S.money<0);
+  $('#stats').innerHTML=Object.keys(NM).map(k=>`<div class="st"><span>${NM[k]}</span><div class="bar"><i style="width:${S.st[k]}%;background:${S.st[k]<25?'#ff5a4a':COL[k]}"></i></div><b>${S.st[k]}</b></div>`).join('');
+  $('#left').textContent=S.alive?`남은 행동 ${S.left}/2`:'';
+  $('#acts').innerHTML=ACTS.map((a,i)=>a.ok(S)?`<button data-a="${i}"${!S.alive||(!a.free&&S.left<=0)?' disabled':''}>${esc(a.n)}${a.sub?`<small>${esc(a.sub(S))}</small>`:''}</button>`:'').join('')||'<p class="empty">아직 아기라서 할 수 있는 게 없어요. 1년을 보내 보세요.</p>';
+  $('#next').textContent=S.alive?(S.age===0?'첫 돌 맞이하기':'1년 보내기'):'새 인생 시작';
+  const gr=[];for(const e of S.log){let l=gr[gr.length-1];if(!l||l.a!==e.a)gr.push(l={a:e.a,es:[]});l.es.push(e)}
+  $('#log').innerHTML=gr.reverse().slice(0,80).map(x=>`<li><span class="la">${x.a}살</span><div>${x.es.map(e=>`<p class="${e.k}">${esc(e.t)}${e.d?`<small>${esc(e.d)}</small>`:''}</p>`).join('')}</div></li>`).join('');
+}
+$('#acts').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)act(+b.dataset.a)});
+$('#next').addEventListener('click',ageUp);
+let armed=null;
+$('#restart').addEventListener('click',e=>{
+  if(Q.length)return;
+  if(!S||!S.alive){startScreen();return}
+  if(armed){clearTimeout(armed);armed=null;e.target.textContent='새 인생';startScreen();return}
+  e.target.textContent='정말요? 한 번 더';armed=setTimeout(()=>{armed=null;e.target.textContent='새 인생'},3000);
+});
+load();render();if(!S)startScreen();
+}
+</script>
+</body>
+</html>
